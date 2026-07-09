@@ -1,5 +1,15 @@
 const db = require('../config/database');
 
+const VALID_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const MAX_NAME_LEN = 100;
+const MAX_EMAIL_LEN = 254;
+const MAX_MSG_LEN = 5000;
+
+function stripHtml(value) {
+    return String(value).replace(/<[^>]*>/g, '');
+}
+
 async function submitContact(req, res, next) {
     try {
         const { name, email, message } = req.body;
@@ -8,12 +18,20 @@ async function submitContact(req, res, next) {
             return res.status(400).json({ message: 'Name, email, and message are required.' });
         }
 
-        const sanitizedName = String(name).trim();
-        const sanitizedEmail = String(email).trim();
-        const sanitizedMessage = String(message).trim();
+        if (typeof name !== 'string' || typeof email !== 'string' || typeof message !== 'string') {
+            return res.status(400).json({ message: 'All fields must be text.' });
+        }
+
+        const sanitizedName = stripHtml(name).trim().slice(0, MAX_NAME_LEN);
+        const sanitizedEmail = stripHtml(email).trim().slice(0, MAX_EMAIL_LEN);
+        const sanitizedMessage = stripHtml(message).trim().slice(0, MAX_MSG_LEN);
 
         if (!sanitizedName || !sanitizedEmail || !sanitizedMessage) {
             return res.status(400).json({ message: 'All contact fields must contain text.' });
+        }
+
+        if (!VALID_EMAIL_RE.test(sanitizedEmail)) {
+            return res.status(400).json({ message: 'Invalid email format.' });
         }
 
         await db.query(
