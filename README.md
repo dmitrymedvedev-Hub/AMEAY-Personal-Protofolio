@@ -66,6 +66,49 @@ The schema creates:
 - `POST /api/contact/submit`
 - `GET /api/contact/all`
 
+## Security
+
+### Backend (Express)
+
+- **Helmet** — security headers (CSP, X-Frame-Options, X-Content-Type-Options, etc.)
+- **Rate limiting** — 100 req/15min globally, 10 req/15min on contact form
+- **Input validation** — HTML stripping, length caps, email format check
+- **Body size limit** — JSON payloads limited to 10KB
+- **Parameterized queries** — all SQL uses `?` placeholders (prevents SQLi)
+
+### Reverse Proxy (Nginx)
+
+- **TLS 1.3 only** — no legacy protocols
+- **HSTS preload** — `max-age=63072000; includeSubDomains; preload`
+- **Security headers** — CSP, X-Frame-Options, Referrer-Policy, Permissions-Policy
+- **Let's Encrypt** — ACME challenge endpoint at `/.well-known/acme-challenge/`
+
+### Edge (Cloudflare)
+
+See `infra/cloudflare-config.md` for WAF rules, DDoS protection, and geo-blocking setup.
+
+### CI/CD
+
+The `.github/workflows/security-ci.yml` pipeline runs on every push:
+1. **CodeQL** — GitHub's SAST engine for JavaScript
+2. **Snyk** — dependency vulnerability scanning (requires `SNYK_TOKEN` secret)
+3. **ESLint** — code quality & style checks
+
+## Docker Production Deployment
+
+```bash
+# 1. Build and start
+docker compose up -d --build
+
+# 2. Obtain SSL certificates (first time)
+docker compose run --rm nginx certbot certonly --webroot \
+    -w /usr/share/nginx/html \
+    -d yourdomain.com
+
+# 3. Restart nginx to load certificates
+docker compose restart nginx
+```
+
 ## Notes
 
 - No Pug templates are used.
